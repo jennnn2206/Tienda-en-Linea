@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tienda BDA · PostgreSQL + MongoDB</title>
+  <link rel="stylesheet" href="/static/css/estilos.css">
+</head>
+<body>
+  <header class="barra">
+    <div class="marca">
+      <span class="logo" aria-hidden="true">▣</span>
+      <div><strong>Tienda BDA</strong><small>PostgreSQL + MongoDB</small></div>
+    </div>
+    <nav id="menu" role="tablist" aria-label="Secciones">
+      <button role="tab" data-seccion="catalogo" aria-selected="true">Catálogo</button>
+      <button role="tab" data-seccion="carrito">Carrito <span id="contador" class="insignia" hidden>0</span></button>
+      <button role="tab" data-seccion="pedidos">Pedidos</button>
+      <button role="tab" data-seccion="admin">Administración</button>
+      <button role="tab" data-seccion="reportes">Reportes</button>
+      <button role="tab" data-seccion="concurrencia">Concurrencia</button>
+    </nav>
+    <div class="estado">
+      <label class="selector-cliente">Comprando como
+        <select id="cliente"></select>
+      </label>
+      <div id="salud" class="salud" aria-live="polite"></div>
+    </div>
+  </header>
+
+  <main>
+    <section id="catalogo" class="seccion">
+      <div class="panel">
+        <div class="filtros">
+          <label>Buscar <input id="f-texto" type="search" placeholder="Nombre o SKU…"></label>
+          <label>Categoría <select id="f-categoria"><option value="">Todas</option></select></label>
+          <label>Etiqueta (MongoDB) <select id="f-etiqueta"><option value="">Todas</option></select></label>
+        </div>
+        <div id="rejilla" class="rejilla"></div>
+      </div>
+    </section>
+
+    <section id="carrito" class="seccion" hidden>
+      <div class="panel">
+        <h2>Carrito <small>(guardado en MongoDB)</small></h2>
+        <div id="carrito-contenido"></div>
+        <div class="acciones">
+          <button id="btn-comprar" class="primario">Confirmar compra (transacción en PostgreSQL)</button>
+          <button id="btn-vaciar" class="secundario">Vaciar carrito</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="pedidos" class="seccion" hidden>
+      <div class="panel">
+        <h2>Pedidos <small>(PostgreSQL)</small></h2>
+        <label class="inline"><input type="checkbox" id="todos-pedidos"> Ver pedidos de todos los clientes</label>
+        <div id="pedidos-contenido"></div>
+      </div>
+    </section>
+
+    <section id="admin" class="seccion" hidden>
+      <div class="dos">
+        <form id="form-producto" class="panel" autocomplete="off">
+          <h2 id="titulo-producto">Nuevo producto</h2>
+          <p class="nota">Precio y stock se guardan en PostgreSQL; descripción, etiquetas y atributos en MongoDB.</p>
+          <label>Editar existente <select id="p-editar"><option value="">— Crear uno nuevo —</option></select></label>
+          <input type="hidden" id="p-version">
+          <label>SKU <input id="p-sku" required maxlength="30" placeholder="ELE-010"></label>
+          <label>Nombre <input id="p-nombre" required maxlength="120"></label>
+          <label>Categoría <input id="p-categoria" required maxlength="60" list="lista-categorias"></label>
+          <datalist id="lista-categorias"></datalist>
+          <div class="fila">
+            <label>Precio <input id="p-precio" type="number" step="0.01" min="0.01" required></label>
+            <label>Stock <input id="p-stock" type="number" min="0" step="1" required></label>
+          </div>
+          <label>Descripción <textarea id="p-descripcion" rows="2" maxlength="2000"></textarea></label>
+          <label>Etiquetas (separadas por coma) <input id="p-etiquetas" placeholder="audio, bluetooth"></label>
+          <label>Atributos (JSON libre) <textarea id="p-atributos" rows="3" placeholder='{"marca": "X", "color": "negro"}'></textarea></label>
+          <div class="acciones">
+            <button type="submit" class="primario" id="btn-guardar-producto">Crear producto</button>
+            <button type="button" class="secundario" id="btn-cancelar-edicion" hidden>Cancelar edición</button>
+          </div>
+        </form>
+        <form id="form-cliente" class="panel" autocomplete="off">
+          <h2>Nuevo cliente <small>(PostgreSQL)</small></h2>
+          <label>Nombre <input id="c-nombre" required maxlength="100"></label>
+          <label>Correo <input id="c-correo" type="email" required maxlength="150"></label>
+          <label>Teléfono <input id="c-telefono" maxlength="20"></label>
+          <div class="acciones"><button type="submit" class="primario">Crear cliente</button></div>
+        </form>
+      </div>
+    </section>
+
+    <section id="reportes" class="seccion" hidden>
+      <div class="dos">
+        <div class="panel"><h2>Ventas por categoría</h2><div id="rep-categoria"></div></div>
+        <div class="panel"><h2>Productos más vendidos</h2><div id="rep-top"></div></div>
+      </div>
+      <div class="panel"><h2>Bitácora de inventario <small>(últimos movimientos)</small></h2><div id="rep-auditoria"></div></div>
+      <p class="nota">Los reportes se leen con el usuario <code>usr_reportes</code> (solo lectura de vistas) cuando está configurado.</p>
+    </section>
+
+    <section id="concurrencia" class="seccion" hidden>
+      <div class="panel">
+        <h2>Demostración de concurrencia</h2>
+        <p>Una sola pieza en existencia y varios compradores al mismo tiempo. Cada uno es una conexión distinta a PostgreSQL.</p>
+        <div class="filtros">
+          <label>Modo
+            <select id="d-modo">
+              <option value="inseguro">Sin bloqueo (lee, espera y escribe)</option>
+              <option value="seguro">Con bloqueo de fila (SELECT … FOR UPDATE)</option>
+            </select>
+          </label>
+          <label>Compradores simultáneos <input id="d-compradores" type="number" min="2" max="8" value="4"></label>
+          <button id="btn-demo" class="primario">Ejecutar</button>
+        </div>
+        <div id="demo-resultado" aria-live="polite"></div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="dialogo"><div id="dialogo-contenido"></div>
+    <div class="acciones"><button id="dialogo-cerrar" class="secundario">Cerrar</button></div>
+  </dialog>
+  <div id="avisos" class="avisos" aria-live="polite"></div>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
