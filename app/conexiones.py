@@ -15,8 +15,10 @@ class Conexiones:
         self.cfg = cfg
         self.pool = crear_pool(cfg.pg_dsn)
         self.pool_reportes = crear_pool(cfg.pg_dsn_reportes, 4) if cfg.pg_dsn_reportes else None
-        self.cliente = MongoClient(cfg.mongo_uri, serverSelectionTimeoutMS=6000, appname="tienda_bda")
+        self.cliente = None
         try:
+            # Con mongodb+srv el constructor ya consulta el DNS y puede fallar aqui mismo.
+            self.cliente = MongoClient(cfg.mongo_uri, serverSelectionTimeoutMS=6000, appname="tienda_bda")
             self.cliente.admin.command("ping")
         except Exception as e:
             self.cerrar()
